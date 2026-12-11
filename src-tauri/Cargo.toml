@@ -1,0 +1,48 @@
+[package]
+name = "fapiao"
+version = "0.1.0"
+description = "发票管家 - 本地发票管理与归档工具"
+authors = ["fapiao"]
+edition = "2021"
+rust-version = "1.80"
+
+[lib]
+name = "fapiao_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+pdfium-render = "0.9"
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+sha2 = "0.10"
+hex = "0.4"
+regex = "1"
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+thiserror = "2"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Graphics_Printing",
+  "Win32_Storage_Xps",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+panic = "abort"
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true

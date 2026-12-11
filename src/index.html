@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>发票管家</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <rect x="4" y="3" width="24" height="26" rx="4" fill="currentColor" opacity=".14"/>
+            <path d="M11 9h10M11 14h10M11 19h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="22" cy="23" r="5.4" fill="currentColor"/>
+            <path d="M20 21.4l2 2 2.4-2.8" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>发票管家</h1>
+          <p>本地 PDF 发票归档</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="search-box">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <input id="search" type="search" placeholder="搜索发票号码、销售方、项目…" autocomplete="off" />
+          <kbd>Ctrl K</kbd>
+        </div>
+        <button id="print-btn" class="btn btn-ghost topbar-btn" type="button" title="打印全部发票">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M6 7V3.5h8V7M6 14H4.5a1 1 0 01-1-1V9a2 2 0 012-2h9a2 2 0 012 2v4a1 1 0 01-1 1H14M6 12.5h8v4H6v-4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          打印全部
+        </button>
+        <button id="export-jpg-btn" class="btn btn-ghost topbar-btn" type="button" title="导出全部 JPG">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <rect x="3" y="4" width="14" height="12" rx="2" stroke="currentColor" stroke-width="1.5"/>
+            <circle cx="7.5" cy="8" r="1.4" fill="currentColor"/>
+            <path d="M4 14l4-3.6 3 2.4 2.3-1.8L17 14" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+          导出 JPG
+        </button>
+        <button id="import-btn" class="btn btn-primary" type="button">
+          <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M10 3v9m0 0l3.2-3.2M10 12L6.8 8.8M4 14.5V16a1 1 0 001 1h10a1 1 0 001-1v-1.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          导入 PDF
+        </button>
+      </div>
+    </header>
+
+    <div id="engine-banner" class="engine-banner hidden">
+      <span class="engine-icon">!</span>
+      <div>
+        <strong>PDF 引擎未就绪</strong>
+        <span id="engine-message">没有找到 pdfium.dll，无法解析发票或生成 JPG。</span>
+      </div>
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="sidebar-label">分类</div>
+        <nav id="category-nav" class="nav">
+          <button class="nav-item active" data-kind="all" type="button">
+            <span class="nav-emoji">🗂️</span><span class="nav-text">全部发票</span><span class="nav-count" data-count="all">0</span>
+          </button>
+          <button class="nav-item" data-kind="pending" type="button">
+            <span class="nav-emoji">⏳</span><span class="nav-text">待确认</span><span class="nav-count pending-count" data-count="pending">0</span>
+          </button>
+          <button class="nav-item" data-kind="itinerary" type="button">
+            <span class="nav-emoji">🧾</span><span class="nav-text">行程单</span><span class="nav-count" data-count="itinerary">0</span>
+          </button>
+          <div class="nav-divider"></div>
+          <button class="nav-item" data-category="酒店" type="button">
+            <span class="nav-emoji">🏨</span><span class="nav-text">酒店</span><span class="nav-count" data-count="酒店">0</span>
+          </button>
+          <button class="nav-item" data-category="打车" type="button">
+            <span class="nav-emoji">🚕</span><span class="nav-text">打车</span><span class="nav-count" data-count="打车">0</span>
+          </button>
+          <button class="nav-item" data-category="高铁火车" type="button">
+            <span class="nav-emoji">🚄</span><span class="nav-text">高铁火车</span><span class="nav-count" data-count="高铁火车">0</span>
+          </button>
+          <button class="nav-item" data-category="飞机" type="button">
+            <span class="nav-emoji">✈️</span><span class="nav-text">飞机</span><span class="nav-count" data-count="飞机">0</span>
+          </button>
+          <button class="nav-item" data-category="其他" type="button">
+            <span class="nav-emoji">📄</span><span class="nav-text">其他</span><span class="nav-count" data-count="其他">0</span>
+          </button>
+        </nav>
+
+        <div class="side-card">
+          <div class="side-card-label">发票总额</div>
+          <div id="side-total" class="side-card-value">¥0.00</div>
+          <div class="side-card-foot">
+            <span><i class="dot confirmed"></i><span id="side-confirmed">0</span> 已确认</span>
+            <span><i class="dot pending"></i><span id="side-pending">0</span> 待确认</span>
+            <span id="side-itinerary" class="hidden"><i class="dot itinerary"></i>行程单 <span id="side-itinerary-amount">¥0.00</span> 不计入</span>
+          </div>
+        </div>
+
+        <div class="drop-hint">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 16V4m0 0L8 8m4-4l4 4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <div>把 PDF 拖到窗口<br/>即可批量导入</div>
+        </div>
+      </aside>
+
+      <main class="content">
+        <div class="content-head">
+          <div class="content-title">
+            <h2 id="list-title">全部发票</h2>
+            <span id="list-subtitle" class="subtitle">0 张</span>
+          </div>
+          <button id="refresh-btn" class="icon-btn" type="button" title="刷新">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M16.2 8.2A6.4 6.4 0 105 15.2m11.2-7V4.6m0 3.6h-3.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="table-card">
+          <div id="loading-state" class="loading-state hidden">
+            <span class="spinner"></span>正在读取发票…
+          </div>
+
+          <div id="empty-state" class="empty-state hidden">
+            <div class="empty-illustration" aria-hidden="true">
+              <svg viewBox="0 0 96 96" fill="none">
+                <rect x="20" y="12" width="56" height="72" rx="10" fill="#e8effc"/>
+                <path d="M34 32h28M34 44h28M34 56h16" stroke="#9db8e8" stroke-width="3.5" stroke-linecap="round"/>
+                <circle cx="70" cy="72" r="16" fill="#2563eb"/>
+                <path d="M70 66v12m-6-6h12" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3 id="empty-title">还没有发票</h3>
+            <p id="empty-desc">导入 PDF 发票，自动解析号码、金额并归类。</p>
+            <button id="empty-import" class="btn btn-primary" type="button">导入第一张 PDF</button>
+          </div>
+
+          <div id="table-wrap" class="table-wrap">
+            <table class="invoice-table">
+              <thead>
+                <tr>
+                  <th class="col-expand" aria-label="展开行程"></th>
+                  <th class="col-date">开票日期</th>
+                  <th class="col-number">发票号码</th>
+                  <th>销售方</th>
+                  <th>项目</th>
+                  <th class="num">价税合计</th>
+                  <th class="col-category">分类</th>
+                  <th class="col-status">状态</th>
+                  <th class="col-actions" aria-label="操作"></th>
+                </tr>
+              </thead>
+              <tbody id="invoice-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="content-foot" id="content-foot"></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+
+  <aside id="drawer" class="drawer hidden" aria-label="发票详情">
+    <div class="drawer-head">
+      <div class="drawer-heading">
+        <span id="drawer-category" class="badge badge-other">其他</span>
+        <span id="drawer-type" class="badge type-badge hidden">行程单</span>
+        <h2 id="drawer-title">发票详情</h2>
+        <span id="drawer-status" class="status status-pending">待确认</span>
+      </div>
+      <button id="drawer-close" class="icon-btn" type="button" title="关闭">✕</button>
+    </div>
+
+    <div class="drawer-body">
+      <section class="preview-section">
+        <div class="preview-toolbar">
+          <div class="preview-title">
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <rect x="3" y="2.5" width="14" height="15" rx="2.4" stroke="currentColor" stroke-width="1.5"/>
+              <path d="M7 7h6M7 10h6M7 13h3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+            <span id="preview-label">JPG 预览</span>
+          </div>
+          <div class="preview-actions">
+            <button id="regenerate-btn" class="text-btn" type="button">重新渲染</button>
+            <button id="preview-prev" class="icon-btn sm" type="button" title="上一页">‹</button>
+            <span id="preview-page" class="page-indicator">—</span>
+            <button id="preview-next" class="icon-btn sm" type="button" title="下一页">›</button>
+          </div>
+        </div>
+        <div id="preview-stage" class="preview-stage">
+          <img id="preview-img" alt="发票预览" class="hidden" />
+          <div id="preview-empty" class="preview-empty">
+            <span>暂无预览图</span>
+            <small>点击“重新渲染”生成 JPG</small>
+          </div>
+          <div id="preview-loading" class="preview-loading hidden"><span class="spinner light"></span></div>
+        </div>
+      </section>
+
+      <section id="meta-strip" class="meta-strip"></section>
+
+      <section id="trips-section" class="trips-section hidden">
+        <div class="section-title">
+          <span>行程明细</span>
+          <span id="trips-count" class="subtext">0 笔</span>
+        </div>
+        <div id="trips-empty" class="trips-empty hidden">
+          <span>没有解析到行程明细</span>
+          <button id="trips-refresh" class="text-btn" type="button">重新解析</button>
+        </div>
+        <div id="trips-wrap" class="trips-wrap">
+          <table class="trips-table">
+            <colgroup>
+              <col data-col="time" />
+              <col data-col="route" />
+              <col data-col="vehicle" />
+              <col data-col="amount" />
+              <col data-col="filler" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th class="trip-time">时间</th>
+                <th>行程</th>
+                <th class="trip-vehicle">车次</th>
+                <th class="trip-amount">金额</th>
+                <th class="trip-filler"></th>
+              </tr>
+            </thead>
+            <tbody id="trips-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="section-title">
+          <span>单据信息</span>
+          <span id="confidence-pill" class="confidence">解析置信度 —</span>
+        </div>
+        <div class="form-grid">
+          <label class="field">
+            <span id="date-label">开票日期</span>
+            <input id="f-date" type="date" />
+          </label>
+          <label class="field">
+            <span>分类</span>
+            <select id="f-category">
+              <option value="酒店">酒店</option>
+              <option value="打车">打车</option>
+              <option value="高铁火车">高铁火车</option>
+              <option value="飞机">飞机</option>
+              <option value="其他">其他</option>
+            </select>
+          </label>
+          <label class="field span-2">
+            <span>销售方</span>
+            <input id="f-seller" type="text" placeholder="销售方名称" />
+          </label>
+          <label class="field">
+            <span>发票代码</span>
+            <input id="f-code" type="text" inputmode="numeric" placeholder="10 或 12 位" />
+          </label>
+          <label class="field">
+            <span>发票号码</span>
+            <input id="f-number" type="text" inputmode="numeric" placeholder="8 或 20 位" />
+          </label>
+          <label class="field">
+            <span>金额</span>
+            <input id="f-amount" type="number" step="0.01" placeholder="0.00" />
+          </label>
+          <label class="field">
+            <span>税额</span>
+            <input id="f-tax" type="number" step="0.01" placeholder="0.00" />
+          </label>
+          <label class="field">
+            <span id="total-label">价税合计</span>
+            <input id="f-total" type="number" step="0.01" placeholder="0.00" />
+          </label>
+          <label class="field span-2">
+            <span>项目名称</span>
+            <input id="f-item" type="text" placeholder="如：*住宿服务*住宿费" />
+          </label>
+        </div>
+        <div id="notes" class="notes hidden"></div>
+      </section>
+    </div>
+
+    <div class="drawer-foot">
+      <button id="delete-btn" class="btn btn-danger-ghost" type="button">删除</button>
+      <div class="spacer"></div>
+      <button id="print-one-btn" class="btn btn-ghost" type="button">打印</button>
+      <button id="open-btn" class="btn btn-ghost" type="button">打开原件</button>
+      <button id="confirm-btn" class="btn btn-soft" type="button">确认无误</button>
+      <button id="save-btn" class="btn btn-primary" type="button">保存修改</button>
+    </div>
+  </aside>
+
+  <div id="import-overlay" class="modal-backdrop hidden">
+    <div class="modal">
+      <div id="import-progress" class="import-progress">
+        <span class="spinner big"></span>
+        <h3>正在导入发票</h3>
+        <p id="import-progress-text">正在解析 PDF 文本并渲染 JPG 预览…</p>
+      </div>
+      <div id="import-results" class="import-results hidden">
+        <div class="import-results-head">
+          <div>
+            <h3>导入完成</h3>
+            <p id="import-summary"></p>
+          </div>
+          <button id="import-close" class="icon-btn" type="button" title="关闭">✕</button>
+        </div>
+        <div id="import-list" class="import-list"></div>
+        <div class="modal-foot">
+          <button id="import-done" class="btn btn-primary" type="button">完成</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="drop-overlay" class="drop-overlay hidden">
+    <div class="drop-box">
+      <svg viewBox="0 0 48 48" fill="none" aria-hidden="true">
+        <path d="M24 32V10m0 0l-8 8m8-8l8 8M8 34v3a3 3 0 003 3h26a3 3 0 003-3v-3" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <div>释放鼠标，导入 PDF 发票 / 行程单</div>
+      <small>原件会保留，并逐页生成 JPG 预览</small>
+    </div>
+  </div>
+
+  <div id="print-overlay" class="modal-backdrop hidden">
+    <div class="modal print-modal">
+      <div class="print-modal-head">
+        <div>
+          <h3>打印预览</h3>
+          <p>逐张确认排版方向，然后一次打印全部</p>
+        </div>
+        <button id="print-close" class="icon-btn" type="button" title="关闭">✕</button>
+      </div>
+      <div class="print-modal-body">
+        <aside class="print-side">
+          <div class="print-side-head">
+            <label for="printer-select">打印机</label>
+            <div class="printer-row">
+              <select id="printer-select"></select>
+              <button id="printer-refresh" class="icon-btn sm" type="button" title="刷新打印机列表">⟳</button>
+            </div>
+            <div class="print-options">
+              <div class="print-option">
+                <span class="print-option-label">色彩</span>
+                <div class="segmented sm" id="print-color">
+                  <button type="button" data-color="color" title="彩色打印">彩印</button>
+                  <button type="button" data-color="mono" title="灰度／黑白打印">黑白</button>
+                </div>
+              </div>
+              <div class="print-option">
+                <span class="print-option-label">页面</span>
+                <div class="segmented sm" id="print-duplex">
+                  <button type="button" data-duplex="simplex" title="每页单独一张纸">单面</button>
+                  <button type="button" data-duplex="duplex" title="双面打印（长边翻转，像书本一样翻页）">双面</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="print-items" class="print-items"></div>
+          <div class="print-side-foot">
+            <button id="print-reset" class="text-btn" type="button">按内容重新推荐</button>
+            <button id="print-select-all" class="text-btn" type="button">取消全选</button>
+          </div>
+        </aside>
+        <section class="print-main">
+          <div class="print-main-head">
+            <div class="print-main-title">
+              <strong id="print-title">—</strong>
+              <span id="print-sub" class="subtext"></span>
+            </div>
+            <div class="segmented" id="print-orient">
+              <button type="button" data-orient="portrait">纵向</button>
+              <button type="button" data-orient="landscape">横向</button>
+            </div>
+          </div>
+          <div class="print-stage">
+            <div id="print-paper" class="print-paper portrait">
+              <img id="print-paper-img" alt="打印预览" class="hidden" />
+              <div id="print-paper-empty" class="print-paper-empty hidden">该页暂无预览图</div>
+            </div>
+          </div>
+          <div class="print-pager">
+            <button id="print-prev" class="icon-btn sm" type="button" title="上一页">‹</button>
+            <span id="print-page-indicator">—</span>
+            <button id="print-next" class="icon-btn sm" type="button" title="下一页">›</button>
+          </div>
+        </section>
+      </div>
+      <div class="print-modal-foot">
+        <span id="print-hint" class="print-hint"></span>
+        <div class="spacer"></div>
+        <button id="print-cancel" class="btn btn-ghost" type="button">取消</button>
+        <button id="print-start" class="btn btn-primary" type="button">打印全部</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="busy-overlay" class="modal-backdrop hidden">
+    <div class="modal busy-modal">
+      <span class="spinner big"></span>
+      <h3 id="busy-title">请稍候</h3>
+      <p id="busy-desc">正在准备…</p>
+    </div>
+  </div>
+
+  <div id="confirm-overlay" class="modal-backdrop hidden">
+    <div class="modal confirm-modal">
+      <div id="confirm-icon" class="confirm-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M4 7h16M9 7V4.5h6V7m-8 0l1 13h8l1-13M10 11v5m4-5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <h3 id="confirm-title">删除发票？</h3>
+      <p id="confirm-desc"></p>
+      <div class="confirm-actions">
+        <button id="confirm-cancel" class="btn btn-ghost" type="button">取消</button>
+        <button id="confirm-delete" class="btn btn-danger" type="button">删除</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
